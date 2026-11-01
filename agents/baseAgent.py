@@ -112,7 +112,6 @@ class baseAgent(ABC):
                     model=self.model,
                     messages=messages,
                     stream=True,
-                    temperature=0.1,
                     **kwargs
                 )
 

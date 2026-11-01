@@ -17,7 +17,6 @@ load_dotenv()
 DEFAULT_BASE_URL = os.environ.get("base_url", "https://dashscope.aliyuncs.com/compatible-mode/v1")
 DEFAULT_API_KEY = os.environ.get("api_key", "")
 DEFAULT_MODEL = os.environ.get("model", "qwen-plus-latest")
-DEFAULT_TEMPERATURE = 0.1
 
 # ── Multi-key support ──────────────────────────────────────────────
 # API keys are separated by ``|`` in the env var.  Each key is tried
@@ -45,14 +44,12 @@ def _create_chat_model_with_key(
     key_index: int,
     model: str,
     streaming: bool,
-    temperature: float = DEFAULT_TEMPERATURE,
 ) -> ChatOpenAI:
     """Create a ``ChatOpenAI`` using the *key_index*-th API key."""
     return ChatOpenAI(
         base_url=DEFAULT_BASE_URL,
         api_key=ALL_API_KEYS[key_index],
         model=model,
-        temperature=temperature,
         streaming=streaming,
     )
 
