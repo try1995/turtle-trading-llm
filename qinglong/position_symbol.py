@@ -12,12 +12,12 @@ from datetime import datetime
 from loguru import logger
 
 from deep_agent import DeepAnalysisRunner, compose_report, deliver
+from deep_agent.logging_config import setup_logging
 from tools.all_types import Tenant
 from tools.aktools import get_trade_date
 from tools.github_tools import github_stock_analysis
 
-logger.remove()
-logger.add(sys.stderr, level="INFO")
+setup_logging()
 
 
 def position_symbol_task(symbols: list[str], toaddrs: list[str], dear: str = "总裁"):

@@ -10,6 +10,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from loguru import logger
 
 from .context import RunContext
+from .logging_config import truncate
 
 
 def message_text(message: Any) -> str:
@@ -36,6 +37,32 @@ def last_ai_text(messages: list) -> str:
             if text:
                 return text
     return ""
+
+
+class ToolLoggingMiddleware(AgentMiddleware):
+    """Log every tool call (name, arguments and truncated result)."""
+
+    def __init__(self, label: str = ""):
+        super().__init__()
+        self.label = label
+        self.tools = []
+
+    @property
+    def name(self) -> str:
+        return f"ToolLoggingMiddleware_{self.label or 'main'}"
+
+    def wrap_tool_call(self, request, handler):
+        tool_call = request.tool_call
+        tool_name = tool_call.get("name", "?")
+        args = tool_call.get("args", {})
+        logger.info(f"[tool] {self.label}{tool_name} args={truncate(args, 500)}")
+        try:
+            result = handler(request)
+        except Exception as e:
+            logger.error(f"[tool] {self.label}{tool_name} failed: {e}")
+            raise
+        logger.info(f"[tool] {self.label}{tool_name} -> {truncate(result)}")
+        return result
 
 
 class SaveReportMiddleware(AgentMiddleware):

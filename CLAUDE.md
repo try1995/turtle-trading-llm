@@ -91,6 +91,8 @@ pip install -r requirements.txt
 ```bash
 python test_runner.py --symbol 601601 --no-cache
 python test_runner.py --symbol 601601 --use-cache
+python test_runner.py --symbol 601601 --no-cache --debug   # DEBUG logs
+python test_runner.py --symbol 601601 --no-cache --no-stream
 ```
 
 ### Run a single qinglong task
@@ -128,6 +130,9 @@ K-line images cannot be passed reliably through tool messages. The `visualAgent`
 
 ### Delivery
 `deliver()` tries Server酱 (`push_server_jio`) first and falls back to SMTP email. Email uses the existing HTML template in `tools/send_email.py`; tables get CSS via the `markdown` extension.
+
+### Observability
+`deep_agent/logging_config.py` configures both loguru and stdlib logging (Deep Agents/LangChain/LangGraph). `DeepAnalysisRunner.run()` prints the orchestrator/sub-agent models via `log_model_summary()`, uses `agent.stream(stream_mode=["messages", "updates", "values"])` to print model tokens, and logs graph steps; `ToolLoggingMiddleware` logs every tool call/result. Set `DEEP_AGENT_STREAM=0` (or `--no-stream`) to use `invoke()` instead; set `LOG_LEVEL=DEBUG` (or `--debug`) for verbose logs.
 
 ## Agent-Specific Notes
 

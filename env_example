@@ -7,6 +7,10 @@ model="qwen-plus-latest"
 deepAgentModel="qwen-max"
 # LLM 请求超时秒数
 llmTimeout=180
+# 日志级别：TRACE/DEBUG/INFO/WARNING/ERROR
+LOG_LEVEL=INFO
+# 1=流式输出模型 token；0=关闭（改用 invoke）
+DEEP_AGENT_STREAM=1
 # 各子 Agent 专用模型（不填则回退 model）
 dataAgentModel="qwen-max"
 reportAgentModel="qwen-long-latest"

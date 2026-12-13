@@ -13,12 +13,12 @@ from loguru import logger
 
 from deep_agent import DeepAnalysisRunner, deliver
 from deep_agent.delivery import kline_image
+from deep_agent.logging_config import setup_logging
 from tools.all_types import Tenant
 from tools.aktools import get_trade_date
 from tools.daily_stock_analysis import analysis_stock
 
-logger.remove()
-logger.add(sys.stderr, level="INFO")
+setup_logging()
 
 
 def analysis_task(tenant: Tenant):

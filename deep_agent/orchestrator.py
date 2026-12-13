@@ -10,7 +10,11 @@ import config
 from llm_factory import create_model
 
 from .context import RunContext
-from .middleware import OrderedTaskMiddleware, SaveReportMiddleware
+from .middleware import (
+    OrderedTaskMiddleware,
+    SaveReportMiddleware,
+    ToolLoggingMiddleware,
+)
 from .prompts import (
     data_agent_prompt,
     investment_agent_prompt,
@@ -44,7 +48,10 @@ def build_subagents(ctx: RunContext, model_factory=create_model) -> list[dict]:
             "system_prompt": data_agent_prompt(ctx),
             "tools": build_market_tools(ctx),
             "model": model_factory("dataAgent"),
-            "middleware": [SaveReportMiddleware("dataAgent", ctx)],
+            "middleware": [
+                ToolLoggingMiddleware("dataAgent/"),
+                SaveReportMiddleware("dataAgent", ctx),
+            ],
         },
         {
             "name": "reportAgent",
@@ -52,7 +59,10 @@ def build_subagents(ctx: RunContext, model_factory=create_model) -> list[dict]:
             "system_prompt": report_agent_prompt(ctx),
             "tools": build_research_tools(ctx),
             "model": model_factory("reportAgent"),
-            "middleware": [SaveReportMiddleware("reportAgent", ctx)],
+            "middleware": [
+                ToolLoggingMiddleware("reportAgent/"),
+                SaveReportMiddleware("reportAgent", ctx),
+            ],
         },
         {
             "name": "publicOptionAgent",
@@ -60,7 +70,10 @@ def build_subagents(ctx: RunContext, model_factory=create_model) -> list[dict]:
             "system_prompt": public_option_agent_prompt(ctx),
             "tools": build_sentiment_tools(ctx),
             "model": model_factory("publicOptionAgent"),
-            "middleware": [SaveReportMiddleware("publicOptionAgent", ctx)],
+            "middleware": [
+                ToolLoggingMiddleware("publicOptionAgent/"),
+                SaveReportMiddleware("publicOptionAgent", ctx),
+            ],
         },
         {
             "name": "visualAgent",
@@ -68,7 +81,10 @@ def build_subagents(ctx: RunContext, model_factory=create_model) -> list[dict]:
             "system_prompt": visual_agent_prompt(ctx),
             "tools": build_visual_tools(ctx),
             "model": model_factory("visualAgent"),
-            "middleware": [SaveReportMiddleware("visualAgent", ctx)],
+            "middleware": [
+                ToolLoggingMiddleware("visualAgent/"),
+                SaveReportMiddleware("visualAgent", ctx),
+            ],
         },
         {
             "name": "investmentAgent",
@@ -79,7 +95,10 @@ def build_subagents(ctx: RunContext, model_factory=create_model) -> list[dict]:
             "system_prompt": investment_agent_prompt(ctx),
             "tools": build_investment_tools(ctx),
             "model": model_factory("investmentAgent"),
-            "middleware": [SaveReportMiddleware("investmentAgent", ctx)],
+            "middleware": [
+                ToolLoggingMiddleware("investmentAgent/"),
+                SaveReportMiddleware("investmentAgent", ctx),
+            ],
         },
     ]
 
@@ -91,7 +110,10 @@ def build_orchestrator(ctx: RunContext, model_factory=create_model):
         tools=[resolve_stock_symbol],
         system_prompt=orchestrator_prompt(ctx),
         subagents=build_subagents(ctx, model_factory=model_factory),
-        middleware=[OrderedTaskMiddleware(ctx)],
+        middleware=[
+            ToolLoggingMiddleware("orchestrator/"),
+            OrderedTaskMiddleware(ctx),
+        ],
         backend=FilesystemBackend(
             root_dir=os.path.abspath(config.cache_dir), virtual_mode=True
         ),

@@ -96,11 +96,28 @@ SERVER_JIO_KEY="..."          # Server酱推送
 #### 3. 运行分析
 
 ```bash
-# 首次运行（忽略缓存）
+# 首次运行（忽略缓存；默认流式输出）
 python test_runner.py --symbol 601601 --no-cache
 
 # 使用缓存
 python test_runner.py --symbol 601601 --use-cache
+
+# 输出 DEBUG 日志（包含 LangChain/Deep Agents 的库日志）
+python test_runner.py --symbol 601601 --no-cache --debug
+
+# 关闭流式输出，改用 invoke
+python test_runner.py --symbol 601601 --no-cache --no-stream
+```
+
+运行时会打印：
+- 当前编排器与各子 Agent 使用的模型；
+- 每个 graph step、`task` 分派和工具调用/结果；
+- 模型流式 token（`stream_mode="messages"`）。
+
+环境变量：
+```bash
+LOG_LEVEL=INFO          # TRACE/DEBUG/INFO/WARNING/ERROR
+DEEP_AGENT_STREAM=1     # 0 关闭流式输出
 ```
 
 **代码调用：**

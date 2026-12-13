@@ -32,8 +32,25 @@ def model_name(role: str = "planAgent") -> str:
     return os.environ.get(role + "Model", DEFAULT_MODEL)
 
 
-def create_model(role: str = "planAgent", streaming: bool = False) -> ChatOpenAI:
-    """Create a ChatOpenAI instance for the given agent role."""
+def _streaming_default() -> bool:
+    return os.environ.get("DEEP_AGENT_STREAM", "1").lower() not in (
+        "0",
+        "false",
+        "no",
+        "off",
+    )
+
+
+def create_model(
+    role: str = "planAgent", streaming: bool | None = None
+) -> ChatOpenAI:
+    """Create a ChatOpenAI instance for the given agent role.
+
+    ``streaming`` defaults to the ``DEEP_AGENT_STREAM`` setting so that
+    ``stream_mode="messages"`` can emit token chunks.
+    """
+    if streaming is None:
+        streaming = _streaming_default()
     return ChatOpenAI(
         base_url=DEFAULT_BASE_URL,
         api_key=DEFAULT_API_KEY,
@@ -43,13 +60,18 @@ def create_model(role: str = "planAgent", streaming: bool = False) -> ChatOpenAI
     )
 
 
-def create_vl_model(role: str = "visualAgent", streaming: bool = False) -> ChatOpenAI:
-    """Create a vision-language ChatOpenAI instance for chart analysis."""
-    model = (
+def vl_model_name(role: str = "visualAgent") -> str:
+    """Return the configured vision-language model identifier."""
+    return (
         os.environ.get(role + "Model")
         or os.environ.get("vlAgentModel")
         or "qwen-vl-plus"
     )
+
+
+def create_vl_model(role: str = "visualAgent", streaming: bool = False) -> ChatOpenAI:
+    """Create a vision-language ChatOpenAI instance for chart analysis."""
+    model = vl_model_name(role)
     return ChatOpenAI(
         base_url=DEFAULT_BASE_URL,
         api_key=DEFAULT_API_KEY,

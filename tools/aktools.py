@@ -242,7 +242,15 @@ def stock_individual_fund_flow(
 
     """
     cur_date = datetime.strptime(cur_date, "%Y%m%d").strftime("%Y-%m-%d")
-    stock_individual_fund_flow_df = ak.stock_individual_fund_flow(stock=symbol, market=get_market(symbol))
+    if hasattr(ak, "stock_fund_flow_individual_hist_em"):
+        # AkShare >= 1.20.45 renamed the interface.
+        stock_individual_fund_flow_df = ak.stock_fund_flow_individual_hist_em(
+            symbol=symbol, market=get_market(symbol)
+        )
+    else:
+        stock_individual_fund_flow_df = ak.stock_individual_fund_flow(
+            stock=symbol, market=get_market(symbol)
+        )
     stock_individual_fund_flow_df = stock_individual_fund_flow_df.astype(str)
     record = stock_individual_fund_flow_df[stock_individual_fund_flow_df["日期"]==cur_date]
     if record.empty:
@@ -392,9 +400,24 @@ def stock_financial_report_sina(
     """
 
     market = get_market(symbol)
-    balance_sheet1 = ak.stock_financial_report_sina(stock=market+symbol, symbol="资产负债表").to_dict("records")[0]
-    balance_sheet2 = ak.stock_financial_report_sina(stock=market+symbol, symbol="利润表").to_dict("records")[0]
-    balance_sheet3 = ak.stock_financial_report_sina(stock=market+symbol, symbol="现金流量表").to_dict("records")[0]
+    full_symbol = market + symbol
+
+    def _report(indicator: str):
+        try:
+            # AkShare >= 1.20 uses (symbol, indicator); older versions used
+            # (stock, symbol).
+            df = ak.stock_financial_report_sina(
+                symbol=full_symbol, indicator=indicator
+            )
+        except TypeError:
+            df = ak.stock_financial_report_sina(
+                stock=full_symbol, symbol=indicator
+            )
+        return df.to_dict("records")[0]
+
+    balance_sheet1 = _report("资产负债表")
+    balance_sheet2 = _report("利润表")
+    balance_sheet3 = _report("现金流量表")
     record = {
         "资产负债表": balance_sheet1,
         "利润表": balance_sheet2,

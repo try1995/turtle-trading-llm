@@ -28,14 +28,13 @@ from dotenv import load_dotenv
 from loguru import logger
 
 from deep_agent import DeepAnalysisRunner, compose_report, deliver, send_email
+from deep_agent.logging_config import setup_logging
 from tools.all_types import Tenant
 from tools.daily_stock_analysis import analysis_stock_sync
 from tools.github_tools import github_stock_analysis
 
 load_dotenv()
-
-logger.remove()
-logger.add(sys.stderr, level="INFO")
+setup_logging()
 
 toaddrs_default = os.environ.get("toaddrs", "").split("|")
 xlsx_path = os.environ.get("anlysis_xlsx_path", "股友899X1H2138选股.xlsx")

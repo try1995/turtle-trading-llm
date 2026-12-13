@@ -20,9 +20,7 @@ load_dotenv()
 from loguru import logger
 
 from deep_agent import DeepAnalysisRunner, compose_report
-
-logger.remove()
-logger.add(sys.stderr, level="INFO")
+from deep_agent.logging_config import setup_logging
 
 
 def main():
@@ -41,11 +39,19 @@ def main():
     cache_group.add_argument(
         "--use-cache", action="store_true", help="复用已有报告（默认行为）"
     )
+    parser.add_argument("--debug", action="store_true", help="输出 DEBUG 日志")
+    parser.add_argument(
+        "--no-stream", action="store_true", help="关闭模型流式输出，改用 invoke"
+    )
     args = parser.parse_args()
+
+    setup_logging("DEBUG" if args.debug else None)
+    if args.no_stream:
+        os.environ["DEEP_AGENT_STREAM"] = "0"
 
     logger.info(
         f"runner smoke test: symbol={args.symbol} "
-        f"use_cache={not args.no_cache}"
+        f"use_cache={not args.no_cache} stream={not args.no_stream}"
     )
     runner = DeepAnalysisRunner()
     result = runner.run(
