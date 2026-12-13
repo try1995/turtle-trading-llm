@@ -47,11 +47,11 @@ def daily_task(tenant: Tenant):
         logger.info("未在交易日，跳过")
         return
 
-    try:
-        res = github_stock_analysis(tenant.position_symbol)
-        logger.info(f"github_stock_analysis: {res}")
-    except Exception as e:
-        logger.error(f"github_stock_analysis 触发失败: {e}")
+    # try:
+    #     res = github_stock_analysis(tenant.position_symbol)
+    #     logger.info(f"github_stock_analysis: {res}")
+    # except Exception as e:
+    #     logger.error(f"github_stock_analysis 触发失败: {e}")
 
     position_symbol_task(
         tenant.position_symbol.split("|"),
