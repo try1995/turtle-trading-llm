@@ -1,4 +1,5 @@
 *.pyc
+__pycache__/
 aktools_log.log
 .pytest_cache/
 .pybrokercache/

@@ -4,68 +4,80 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A multi-agent stock analysis system (turtle-trading-llm) that uses LLMs to analyze A-share stocks through specialized agents. The system orchestrates multiple agents (data, report, public opinion, visual, and investment) to provide comprehensive stock analysis with automated email delivery.
+A multi-agent A-share analysis system built on **LangChain Deep Agents** (`deepagents.create_deep_agent`). An orchestrator plans with the built-in `write_todos` tool and delegates to five declarative sub-agents via the built-in `task` tool. Reports are written to `.pyturtlecache/{date}/{symbol}/{agent}.md`; email/Server酱 delivery happens deterministically after the agent run.
 
 ## Architecture
 
-### Agent Hierarchy
-
 ```
-planAgent (orchestrator)
-    ├── dataAgent       - Market data, fundamentals, technical indicators
-    ├── reportAgent     - Research reports analysis
-    ├── publicOptionAgent - Public opinion/sentiment analysis
-    ├── vlAgent         - K-line chart visual analysis
-    └── investmentAgent - Investment recommendations (aggregates other agents)
+DeepAnalysisRunner (deep_agent/runner.py)
+    └── create_deep_agent (deep_agent/orchestrator.py)
+          ├── write_todos (built-in)
+          ├── task → dataAgent
+          ├── task → reportAgent
+          ├── task → publicOptionAgent
+          ├── task → visualAgent
+          ├── task → investmentAgent  (must run last)
+          └── SaveReportMiddleware × 5 → .pyturtlecache/{date}/{symbol}/{agent}.md
 ```
 
-All agents inherit from `baseAgent` (agents/baseAgent.py) which provides:
-- LLM invocation (`invork`, `invork_with_tools`)
-- Tool execution framework with retry logic
-- Backtesting mode support (`set_backtest(date)`)
-- Response caching via `@save_response` decorator
-- Email delivery functionality
+### Key modules
 
-### Tool Registration
+- **deep_agent/runner.py**: `DeepAnalysisRunner` — the only public entry point. `run()`, `run_many()`, `run_visual()`.
+- **deep_agent/context.py**: `RunContext` (date, symbol, cache status, report paths) and `AnalysisResult`.
+- **deep_agent/orchestrator.py**: builds the orchestrator and five declarative `SubAgent` specs.
+- **deep_agent/middleware.py**: `SaveReportMiddleware` saves each sub-agent's final AI message to disk.
+- **deep_agent/prompts.py**: orchestrator and sub-agent prompts (including the 8-framework investment scoring rules).
+- **deep_agent/tools/**: LangChain tools grouped by domain:
+  - `market.py` — fundamentals, technicals, peer comparison (dates bound via `RunContext`)
+  - `research.py` — research reports
+  - `sentiment.py` — news + Tavily
+  - `visual.py` — K-line chart analysis (calls the VL model internally)
+  - `investment.py` — read reports + Donchian/ATR/SEPA/volume/risk tools
+  - `symbol.py` — code/name lookup
+- **deep_agent/delivery.py**: `compose_report`, `send_email`, `deliver` (Server酱 first, email fallback).
+- **tools/**: data-source infrastructure (`aktools.py`, `zttools.py`, `search.py`, `sql_utils.py`, `send_email.py`, `common.py`, `cache.py`).
 
-Tools are functions decorated with type hints for schema generation. The `get_func_schema()` function (tools/base_tool.py) converts functions to OpenAI tool format. Each agent registers its tools via `self.tools_regist` and maps them via `self.tools_dict`.
+### Tool registration
 
-### Key Modules
-
-- **agents/**: Agent implementations (dataAgent, planAgent, reportAgent, etc.)
-- **tools/**: Data source tools (aktools.py - AkShare, zttools.py - ZhiTuAPI, search.py - Tavily)
-- **prompt.py**: System prompts for each agent role
-- **qinglong/**: Scheduled task scripts for automation (青龙/Qinglong integration)
-- **.pyturtlecache/**: Response cache organized as `{date}/{symbol}/{agent}_run`
+Tools are LangChain `@tool` functions. Per-run tools are created by `build_*_tools(ctx)` factories so the trade date and symbol context are bound via closures; the model only passes the 6-digit stock code (and optional lookback days).
 
 ## Environment Setup
+
+Requires **Python 3.11+** (`deepagents` requirement).
+
+```bash
+conda create -n turtle-llm311 python=3.11 -y
+conda activate turtle-llm311
+conda install -c conda-forge ta-lib -y
+pip install -r requirements.txt
+```
 
 Copy `env_example` to `.env` and configure:
 
 ```bash
-# Required LLM settings
+# Required
 api_key="sk-..."
 base_url="https://dashscope.aliyuncs.com/compatible-mode/v1"
 model="qwen-plus-latest"
 
-# Optional: Per-agent model overrides
+# Optional per-role overrides
+deepAgentModel="qwen-max"       # orchestrator
 dataAgentModel="qwen-max"
-vlAgentModel="qwen-vl-plus"
-# etc.
+reportAgentModel="qwen-long-latest"
+publicOptionAgentModel="qwen-max"
+investmentAgentModel="qwen3-max"
+vlAgentModel="qwen-vl-plus"     # vision model for chart analysis
 
-# Database (required for some tools)
+# Database (symbol lookup)
 DATABASE_URL="mysql+pymysql://..."
 
-# Email delivery (optional but typical)
-smtp_user="..."
-smtp_password="..."
-smtp_server="..."
-toaddrs="email1|email2"
+# Delivery
+smtp_user / smtp_password / smtp_server / toaddrs
+SERVER_JIO_KEY="..."
 
-# API keys for tools
-TAVILY_API_KEY="..."      # For search agent
-ZT_TOKEN="..."             # For zttools
-SERVER_JIO_KEY="..."       # For push notifications
+# Third-party APIs
+TAVILY_API_KEY="..."
+ZT_TOKEN="..."
 ```
 
 ## Development Commands
@@ -75,54 +87,60 @@ SERVER_JIO_KEY="..."       # For push notifications
 pip install -r requirements.txt
 ```
 
-### Run individual agents (debugging)
+### Run end-to-end smoke test
 ```bash
-python test_data_agent.py      # Test dataAgent
-python test_report_agent.py     # Test reportAgent
-python test_publicOptionAgent.py # Test publicOptionAgent
-python test_plan_agent.py       # Test full analysis via planAgent
+python test_runner.py --symbol 601601 --no-cache
+python test_runner.py --symbol 601601 --use-cache
 ```
 
-### Run with backtesting mode
-Agents support backtesting via `set_backtest(date_string)` where date format is `%Y%m%d`.
-
-### Qinglong automation
-Scheduled tasks are in `qinglong/`. For position analysis:
+### Run a single qinglong task
 ```bash
 python qinglong/position_symbol.py tenant_name
+python qinglong/analyse_kline.py tenant_name
+python qinglong/update_trade_date.py
 ```
-Where `tenant_name` maps to an environment variable `tenant_tenant_name` containing JSON with tenant config (position symbols, email addresses, etc.).
+
+### Syntax check
+```bash
+python -m compileall deep_agent tools qinglong
+```
 
 ## Important Design Patterns
 
-### Date Handling
-Agents determine the current trade date via `get_date_desc()`. If not in a trade day, they automatically use the last trade date. Backtesting mode overrides this with a fixed date.
+### Date handling
+`RunContext.build()` calls `get_trade_date()` (which reads `.pyturtlecache/tradeData`) and picks the latest trading day. Before 09:30 on a trading day it uses the previous trading day. `date_desc` is injected into prompts and tool closures.
 
-### Cache System
-- Agent responses are cached in `.pyturtlecache/{date}/{symbol}/{agent}_run`
-- Function call results cached via MD5 hash of parameters in `.pyturtlecache/cache/{hash}`
-- Cache is controlled via `use_cache` parameter (default True)
-- `@save_response` decorator automatically caches `run()` results
+### Cache / report layout
+- Reports: `.pyturtlecache/{date}/{symbol}/{agent}.md`
+- Trade calendar: `.pyturtlecache/tradeData` (written by `qinglong/update_trade_date.py`)
+- PDF parse cache: `.pyturtlecache/cache/{md5}`
 
-### Agent Orchestration (planAgent)
-1. `planAgent.run()` generates a JSON plan assigning tasks to agents
-2. `planAgent.act()` executes the plan sequentially, running each agent's `run()` method
-3. Results are aggregated and can be emailed via `send_allres_email()`
+`RunContext.cache_status()` marks a report as reusable when the file exists. `investmentAgent` is only reusable when all four prerequisite reports exist. The orchestrator receives the cache status in its user message and skips cached sub-agents.
 
-### Tool Call Error Handling
-The framework uses `json_repair` to fix malformed JSON from LLMs. Tool execution has built-in retry (default 3 attempts) with 3-second sleep between attempts.
+### Report persistence
+Each sub-agent's final AI message must be the complete Markdown report. `SaveReportMiddleware.after_agent()` writes it to the expected path. The investment agent reads reports with the `read_analysis_reports` tool; `delivery.compose_report()` reads them again for the email/Server酱 payload.
 
-### Email Delivery
-Emails are formatted as HTML with CSS styling for tables. Content uses Markdown syntax converted via `markdown` library. Supports table format for data display.
+### Orchestration
+The orchestrator prompt mandates the order `dataAgent → reportAgent → publicOptionAgent → visualAgent → investmentAgent`, requires each `task` description to include the stock code/name, and forbids the default `general-purpose` sub-agent. `investmentAgent` must run last because it reads the other reports.
 
-## Database
+### Visual analysis
+K-line images cannot be passed reliably through tool messages. The `visualAgent` sub-agent calls `analyze_kline_chart_tool`, which downloads intraday/daily/weekly charts, converts them to base64 and calls `create_vl_model("visualAgent")` internally, returning text.
 
-Uses SQLAlchemy via `tools/sql_utils.py`. Main tables include `AStockInfos` for stock metadata. Database is required for symbol lookup operations.
+### Delivery
+`deliver()` tries Server酱 (`push_server_jio`) first and falls back to SMTP email. Email uses the existing HTML template in `tools/send_email.py`; tables get CSS via the `markdown` extension.
 
 ## Agent-Specific Notes
 
-- **dataAgent**: Divides analysis into sub-tasks (基本面数据, 技术面数据, 同行对比)
-- **reportAgent**: Parses research reports (PDF) using markitdown or pymupdf
-- **vlAgent**: Visual analysis using VL-capable models (qwen-vl-plus)
-- **publicOptionAgent**: Analyzes news sentiment
-- **investmentAgent**: Aggregates results from other agents via `get_all_agent_res()` tool
+- **dataAgent**: covers fundamentals, technicals, and peer comparison in one report.
+- **reportAgent**: extracts ratings, target prices, earnings forecasts, and risks from research PDFs.
+- **publicOptionAgent**: classifies sentiment and key events from news/Tavily.
+- **visualAgent**: text-only sub-agent; vision work happens inside its tool.
+- **investmentAgent**: applies the 8-framework scoring table defined in `deep_agent/prompts.py` and produces the final recommendation.
+
+## Database
+
+SQLAlchemy via `tools/sql_utils.py`. `AStockInfos` maps symbol → name/exchange; `RunContext.build()` and `resolve_stock_symbol` use it.
+
+## Removed Legacy
+
+The old `PlanAgent`/`baseAgent`/LangGraph `graph/`, `schemas.py`, `tools/langchain_tools.py`, `backtest.py`, and non-retained qinglong scripts have been removed. Do not reintroduce them; extend the Deep Agents sub-agent/tool structure instead.

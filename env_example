@@ -1,18 +1,18 @@
 # 必选大模型相关参数
-# 支持多 API Key 自动切换（用 | 分隔）
-# 当第一个 Key 遇到配额/鉴权错误时，自动切换到下一个 Key
-# 所有 Key 都耗尽时，系统会发送邮件通知
-api_key="sk-xxx|sk-yyy"
+api_key="sk-xxx"
 base_url="https://dashscope.aliyuncs.com/compatible-mode/v1"
 model="qwen-plus-latest"
 
-toolCallModel="qwen3-max-preview"
-# planAgentModel="qwen-turbo-latest"
-# dataAgentModel="qwen-max"
+# 编排器专用模型（不填则回退 model）
+deepAgentModel="qwen-max"
+# LLM 请求超时秒数
+llmTimeout=180
+# 各子 Agent 专用模型（不填则回退 model）
+dataAgentModel="qwen-max"
 reportAgentModel="qwen-long-latest"
-publicOptionAgentModel="qwen-max-2025-01-25"
-investmentAgentModel="qwen3-max-preview"
-xuanguAgentModel="qwen-turbo"
+publicOptionAgentModel="qwen-max"
+investmentAgentModel="qwen3-max"
+# 视觉模型，用于 K 线图分析
 vlAgentModel="qwen-vl-plus"
 
 # 以下可选，给自己邮箱发邮件使用
@@ -37,7 +37,7 @@ SERVER_JIO_KEY=""
 ZT_TOKEN=""
 # GitHub Actions 工具，用于触发工作流、读写仓库变量，需要 PAT token
 GITHUB_TOKEN=""
-DATABASE_URL = "mysql+pymysql://root:123456@192.168.0.128:3306/instockdb?charset=utf8mb4"
-anlysis_symbol = "603185,603396"
-# check_analysis_results.py 读取的股票列表 xlsx 文件路径
+DATABASE_URL="mysql+pymysql://root:123456@192.168.0.128:3306/instockdb?charset=utf8mb4"
+anlysis_symbol="603185,603396"
+# xlsx_symbol.py 读取的股票列表 xlsx 文件路径
 anlysis_xlsx_path="股友899X1H2138选股.xlsx"
